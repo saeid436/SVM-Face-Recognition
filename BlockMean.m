@@ -1,18 +1,33 @@
-%% Block Mean Feature Extraction Function:
+function features = BlockMean(image, height, width, blockSize)
+%BLOCKMEAN Extract min-max normalized non-overlapping block means.
+%   Output is a column vector in row-major block order. The SVM learns
+%   its own intercept; a constant bias feature is not required.
 
-function [FeatureVec] = BlockMean(Image,H,W,WinSize)
-	ImageResize = imresize(Image,[H W]); % Resize Input Image TO Desired Scale
-	FeatureVec = zeros(((H/WinSize)*(W/WinSize))+1,1); % A Vector For Save Features
-	FeatureVec(1) = 1; % Bias
-	K = 2;
-	for i = 1 : WinSize : H
-		for j = 1 : WinSize : W
-			BlockAvarage = sum(sum(ImageResize(i : i+WinSize-1,j : j+WinSize-1)))/(WinSize^2); % Compute Values Of Means For Every Block
-			FeatureVec(K) = BlockAvarage;
-			K = K+1;
-		end
-	end
-	MaxF = max(FeatureVec(2:end));
-	MinF = min(FeatureVec(2:end));
-	FeatureVec(2:end) = (FeatureVec(2:end)-MinF)/(MaxF-MinF);
+    validateattributes(image, {'numeric', 'logical'}, {'2d', 'nonempty'});
+    validateattributes(height, {'numeric'}, {'scalar', 'integer', 'positive'});
+    validateattributes(width, {'numeric'}, {'scalar', 'integer', 'positive'});
+    validateattributes(blockSize, {'numeric'}, {'scalar', 'integer', 'positive'});
+    if mod(height, blockSize) ~= 0 || mod(width, blockSize) ~= 0
+        error('BlockMean:InvalidDimensions', ...
+            'Image dimensions must be divisible by the block size.');
+    end
+
+    resized = double(imresize(image, [height width], 'bicubic'));
+    features = zeros((height / blockSize) * (width / blockSize), 1);
+    index = 1;
+    for row = 1:blockSize:height
+        for col = 1:blockSize:width
+            patch = resized(row:row + blockSize - 1, col:col + blockSize - 1);
+            features(index) = mean(patch(:));
+            index = index + 1;
+        end
+    end
+
+    minimum = min(features);
+    span = max(features) - minimum;
+    if span == 0
+        features(:) = 0;
+    else
+        features = (features - minimum) / span;
+    end
 end
